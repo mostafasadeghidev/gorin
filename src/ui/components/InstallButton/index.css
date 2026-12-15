@@ -14,3 +14,116 @@
     border-color: var(--primary);
   }
 }
+
+.install-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+
+  > p {
+    margin: 0;
+    color: var(--text-secondary);
+  }
+}
+
+.install-option {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border-primary);
+  border-radius: 12px;
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+}
+
+.install-hint,
+.install-note {
+  color: var(--text-secondary);
+}
+
+.install-status {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.install-action.styled-button {
+  align-self: flex-start;
+  height: 36px;
+  padding: 0 0.9rem;
+  gap: 0.4rem;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-on-primary);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+#popup .install-downloads {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  padding-inline-start: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 0.8rem;
+    padding: 0.45rem 0.6rem;
+    border-radius: 8px;
+    font-size: 0.85rem;
+  }
+
+  li.is-current {
+    background: color-mix(in srgb, var(--primary) 12%, transparent);
+  }
+}
+
+.install-os {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.install-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.25rem 0.6rem;
+    border: 1px solid var(--primary-transparent);
+    border-radius: 8px;
+    color: var(--primary);
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      color: var(--text-on-primary);
+      background: var(--primary);
+    }
+  }
+}

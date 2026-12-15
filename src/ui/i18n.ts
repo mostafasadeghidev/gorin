@@ -88,7 +88,28 @@ const en = {
   "language.label": "Language",
   "footer.madeBy": "Made by",
   "author.name": "Mostafa Sadeghi",
-  "pwa.install": "Install app",
+  "pwa.install": "Get the app",
+  "install.title": "Get Gorin",
+  "install.intro":
+    "Choose how you want to use Gorin. Either way, your files never leave your device.",
+  "install.desktopTitle": "Desktop app",
+  "install.desktopDesc":
+    "Everything is included, so it works fully offline. A larger download (about 200–300 MB).",
+  "install.winInstaller": "Installer",
+  "install.winPortable": "Portable",
+  "install.unsigned":
+    "The apps aren't code-signed yet. On Windows choose More info → Run anyway; on macOS right-click the app and choose Open.",
+  "install.webTitle": "Web app",
+  "install.webDesc":
+    "Adds this website to your device as an app, with its own window and icon. Small and quick to install. Each tool downloads the first time you use it and then also works offline.",
+  "install.webButton": "Install web app",
+  "install.webInstalled": "You're using the installed web app.",
+  "install.webHintIos": "In Safari, tap Share, then Add to Home Screen.",
+  "install.webHintAndroid":
+    "Open your browser's menu and choose Install app or Add to Home screen.",
+  "install.webHintOther":
+    "Your browser doesn't offer installing from the page. In Chrome or Edge, use the install icon in the address bar or the browser menu.",
+  "install.close": "Close",
   "browserWarn.label": "Some features are unavailable",
   "browserWarn.intro":
     "Your browser doesn't support everything this app uses. Updating it might help.",
@@ -250,7 +271,27 @@ const fa: Record<MessageKey, Message> = {
   "language.label": "زبان",
   "footer.madeBy": "ساختهٔ",
   "author.name": "مصطفی صادقی",
-  "pwa.install": "نصبِ برنامه",
+  "pwa.install": "دریافتِ برنامه",
+  "install.title": "دریافتِ Gorin",
+  "install.intro":
+    "انتخاب کن Gorin را چطور می‌خواهی. در هر دو حالت فایل‌هایت از دستگاهت بیرون نمی‌روند.",
+  "install.desktopTitle": "برنامهٔ دسکتاپ",
+  "install.desktopDesc":
+    "همه‌چیز داخلِ برنامه است و کاملاً بدونِ اینترنت کار می‌کند. حجمِ دانلودش بیشتر است (حدودِ ۲۰۰ تا ۳۰۰ مگابایت).",
+  "install.winInstaller": "نصب‌کننده",
+  "install.winPortable": "بی‌نیاز از نصب",
+  "install.unsigned":
+    "برنامه‌ها هنوز امضای دیجیتال ندارند. در ویندوز More info و بعد Run anyway را بزن؛ در مک روی برنامه راست‌کلیک کن و Open را بزن.",
+  "install.webTitle": "نسخهٔ وب",
+  "install.webDesc":
+    "همین سایت را مثلِ یک برنامه، با پنجره و آیکونِ جدا، روی دستگاهت اضافه می‌کند. کم‌حجم است و زود نصب می‌شود. هر ابزار اولین بار که استفاده شود دانلود می‌شود و بعد بدونِ اینترنت هم کار می‌کند.",
+  "install.webButton": "نصبِ نسخهٔ وب",
+  "install.webInstalled": "الان از نسخهٔ وبِ نصب‌شده استفاده می‌کنی.",
+  "install.webHintIos": "در Safari دکمهٔ Share و بعد Add to Home Screen را بزن.",
+  "install.webHintAndroid": "منوی مرورگر را باز کن و Install app یا Add to Home screen را بزن.",
+  "install.webHintOther":
+    "مرورگرت نصب از داخلِ صفحه را پشتیبانی نمی‌کند. در Chrome یا Edge از آیکونِ نصب در نوارِ آدرس یا منوی مرورگر استفاده کن.",
+  "install.close": "بستن",
   "browserWarn.label": "برخی قابلیت‌ها در دسترس نیستند",
   "browserWarn.intro":
     "مرورگرِ شما همهٔ چیزهایی را که این برنامه لازم دارد پشتیبانی نمی‌کند. به‌روزرسانی‌اش ممکن است کمک کند.",
@@ -407,7 +448,28 @@ const ckb: Record<MessageKey, Message> = {
   "language.label": "زمان",
   "footer.madeBy": "دروستکراوە لەلایەن",
   "author.name": "مستەفا سادەقی",
-  "pwa.install": "دامەزراندنی بەرنامە",
+  "pwa.install": "وەرگرتنی بەرنامە",
+  "install.title": "وەرگرتنی Gorin",
+  "install.intro":
+    "هەڵبژێرە چۆن Gorin بەکاردەهێنیت. لە هەردوو حاڵەتدا فایلەکانت لە ئامێرەکەت دەرناچن.",
+  "install.desktopTitle": "بەرنامەی دێسکتۆپ",
+  "install.desktopDesc":
+    "هەموو شتێک لەناو بەرنامەکەدایە و بە تەواوی بێ ئینتەرنێت کار دەکات. قەبارەی داگرتنی گەورەترە (نزیکەی ٢٠٠ تا ٣٠٠ مێگابایت).",
+  "install.winInstaller": "دامەزرێنەر",
+  "install.winPortable": "بێ دامەزراندن",
+  "install.unsigned":
+    "بەرنامەکان هێشتا واژۆی دیجیتاڵیان نییە. لە ویندۆز More info و پاشان Run anyway دابگرە؛ لە ماک کلیکی ڕاست لە بەرنامەکە بکە و Open هەڵبژێرە.",
+  "install.webTitle": "وەشانی وێب",
+  "install.webDesc":
+    "ئەم ماڵپەڕە وەک بەرنامەیەک، بە پەنجەرە و ئایکۆنی جیا، زیاد دەکات بۆ ئامێرەکەت. قەبارەی بچووکە و خێرا دادەمەزرێت. هەر ئامرازێک یەکەم جار کە بەکاری دەهێنیت دادەبەزێت و پاشان بێ ئینتەرنێتیش کار دەکات.",
+  "install.webButton": "دامەزراندنی وەشانی وێب",
+  "install.webInstalled": "ئێستا وەشانی وێبی دامەزراو بەکاردەهێنیت.",
+  "install.webHintIos": "لە Safari دوگمەی Share و پاشان Add to Home Screen دابگرە.",
+  "install.webHintAndroid":
+    "لیستی وێبگەڕەکە بکەرەوە و Install app یان Add to Home screen هەڵبژێرە.",
+  "install.webHintOther":
+    "وێبگەڕەکەت دامەزراندن لەناو پەڕەکەوە پشتگیری ناکات. لە Chrome یان Edge ئایکۆنی دامەزراندن لە شریتی ناونیشان یان لیستی وێبگەڕ بەکاربهێنە.",
+  "install.close": "داخستن",
   "browserWarn.label": "هەندێک تایبەتمەندی بەردەست نین",
   "browserWarn.intro":
     "وێبگەڕەکەت پشتگیری هەموو ئەو شتانە ناکات کە ئەم بەرنامەیە بەکاریان دەهێنێت. نوێکردنەوەی لەوانەیە یارمەتی بدات.",
