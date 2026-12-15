@@ -10,6 +10,15 @@ import { PLYLoader } from "three/addons/loaders/PLYLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { ColladaLoader } from "three/addons/loaders/ColladaLoader.js";
 import { ThreeMFLoader } from "three/addons/loaders/3MFLoader.js";
+import { USDLoader } from "three/addons/loaders/USDLoader.js";
+import { VRMLLoader } from "three/addons/loaders/VRMLLoader.js";
+import { TDSLoader } from "three/addons/loaders/TDSLoader.js";
+import { AMFLoader } from "three/addons/loaders/AMFLoader.js";
+import { KMZLoader } from "three/addons/loaders/KMZLoader.js";
+import { VOXLoader } from "three/addons/loaders/VOXLoader.js";
+import { MD2Loader } from "three/addons/loaders/MD2Loader.js";
+import { PCDLoader } from "three/addons/loaders/PCDLoader.js";
+import { XYZLoader } from "three/addons/loaders/XYZLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { OBJExporter } from "three/addons/exporters/OBJExporter.js";
 import { STLExporter } from "three/addons/exporters/STLExporter.js";
@@ -57,18 +66,69 @@ class WorkerXMLParser {
   }
 }
 
+/** Loads an image into an OffscreenCanvas, since workers have no HTMLImageElement. */
+function loadImageCanvas(
+  this: THREE.ImageLoader,
+  url: string,
+  onLoad?: (image: OffscreenCanvas) => void,
+  _onProgress?: unknown,
+  onError?: (error: unknown) => void,
+) {
+  const resolved = this.manager.resolveURL((this.path ?? "") + url);
+  this.manager.itemStart(resolved);
+  fetch(resolved)
+    .then((response) => response.blob())
+    .then((blob) => createImageBitmap(blob))
+    .then(
+      (bitmap) => {
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        canvas.getContext("2d")!.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        onLoad?.(canvas);
+        this.manager.itemEnd(resolved);
+      },
+      (error) => {
+        onError?.(error);
+        this.manager.itemError(resolved);
+        this.manager.itemEnd(resolved);
+      },
+    );
+}
+
 function withWorkerDom<T>(parse: () => T): T {
   if (typeof document !== "undefined") return parse();
 
   const load = THREE.TextureLoader.prototype.load;
+  const loadImage = THREE.ImageLoader.prototype.load;
   THREE.TextureLoader.prototype.load = loadTextureBitmap as typeof load;
+  THREE.ImageLoader.prototype.load = loadImageCanvas as unknown as typeof loadImage;
   Object.assign(globalThis, { DOMParser: WorkerXMLParser });
   try {
     return parse();
   } finally {
     THREE.TextureLoader.prototype.load = load;
+    THREE.ImageLoader.prototype.load = loadImage;
     Reflect.deleteProperty(globalThis, "DOMParser");
   }
+}
+
+/** Wraps a z-up model so it stands upright in three's y-up world. */
+function fromZUp(object: THREE.Object3D): THREE.Group {
+  const group = new THREE.Group();
+  group.rotation.x = -Math.PI / 2;
+  group.add(object);
+  return group;
+}
+
+function toPoints(geometry: THREE.BufferGeometry): THREE.Points {
+  return new THREE.Points(
+    geometry,
+    new THREE.PointsMaterial({
+      size: 2,
+      sizeAttenuation: false,
+      vertexColors: geometry.hasAttribute("color"),
+    }),
+  );
 }
 
 class threejsHandler implements FormatHandler {
@@ -82,6 +142,18 @@ class threejsHandler implements FormatHandler {
     Formats.FBX.builder("fbx").from(),
     Formats.DAE.builder("dae").from(),
     Formats.THREEMF.builder("3mf").from(),
+    Formats.USDZ.builder("usdz").from(),
+    Formats.USDA.builder("usda").from(),
+    Formats.USDC.builder("usdc").from(),
+    Formats.USD.builder("usd").from(),
+    Formats.VRML.builder("vrml").from(),
+    Formats.THREEDS.builder("3ds").from(),
+    Formats.AMF.builder("amf").from(),
+    Formats.KMZ.builder("kmz").from(),
+    Formats.VOX.builder("vox").from(),
+    Formats.MD2.builder("md2").from(),
+    Formats.PCD.builder("pcd").from(),
+    Formats.XYZ.builder("xyz").from(),
     Formats.PNG.builder("png").to(),
     Formats.JPEG.builder("jpeg").to(),
     Formats.WEBP.builder("webp").to(),
@@ -202,6 +274,52 @@ class threejsHandler implements FormatHandler {
         group.rotation.x = -Math.PI / 2;
         return { object: group, animations: [] };
       }
+      case "usdz":
+      case "usda":
+      case "usdc":
+      case "usd": {
+        const group = withWorkerDom(() => new USDLoader(manager).parse(buffer, ""));
+        return { object: group, animations: group.animations };
+      }
+      case "vrml": {
+        const text = new TextDecoder().decode(bytes);
+        const scene = withWorkerDom(() => new VRMLLoader(manager).parse(text, ""));
+        // Drop the sky sphere, it would hide the model in renders
+        const skies: THREE.Object3D[] = [];
+        scene.traverse((child) => {
+          if (child.renderOrder === -Infinity) skies.push(child);
+        });
+        for (const sky of skies) sky.removeFromParent();
+        return { object: scene, animations: [] };
+      }
+      case "3ds": {
+        const group = withWorkerDom(() => new TDSLoader(manager).parse(buffer, ""));
+        return { object: fromZUp(group), animations: [] };
+      }
+      case "amf": {
+        const group = withWorkerDom(() => new AMFLoader(manager).parse(buffer));
+        return { object: fromZUp(group), animations: [] };
+      }
+      case "kmz": {
+        const { scene } = withWorkerDom(() => new KMZLoader(manager).parse(buffer));
+        if (!scene.children.length) throw new Error("This KMZ file has no 3D model in it.");
+        return { object: scene, animations: [] };
+      }
+      case "vox":
+        return { object: new VOXLoader(manager).parse(buffer).scene, animations: [] };
+      case "md2": {
+        const geometry = new MD2Loader(manager).parse(buffer);
+        return { object: new THREE.Mesh(geometry, meshMaterial), animations: [] };
+      }
+      case "pcd": {
+        const points = new PCDLoader(manager).parse(buffer);
+        return { object: toPoints(points.geometry), animations: [] };
+      }
+      case "xyz": {
+        const geometry = new XYZLoader(manager).parse(new TextDecoder().decode(bytes), () => {});
+        if (!(geometry instanceof THREE.BufferGeometry)) throw new Error("Invalid XYZ file.");
+        return { object: toPoints(geometry), animations: [] };
+      }
       default:
         throw new TypeError(`Unsupported input format: ${format}`);
     }
@@ -229,11 +347,18 @@ class threejsHandler implements FormatHandler {
         group.updateMatrixWorld(true);
         const result = new STLExporter().parse(group, { binary: true });
         group.remove(object);
+        // 84 bytes is just the header: nothing with surfaces was written
+        if (result.byteLength <= 84)
+          throw new Error("STL needs surfaces, and this model has none.");
         return new Uint8Array(result.buffer, result.byteOffset, result.byteLength);
       }
       case "ply": {
-        const result = await new Promise<ArrayBuffer>((resolve) => {
-          new PLYExporter().parse(object, (data) => resolve(data as ArrayBuffer), { binary: true });
+        const result = await new Promise<ArrayBuffer>((resolve, reject) => {
+          const sync = new PLYExporter().parse(object, (data) => resolve(data as ArrayBuffer), {
+            binary: true,
+          });
+          // Without this a failed export would leave the conversion hanging forever
+          if (sync === null) reject(new Error("PLYExporter couldn't export this model."));
         });
         return new Uint8Array(result);
       }

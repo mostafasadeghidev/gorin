@@ -24,7 +24,8 @@ import {
 import { useDebouncedCallback } from "use-debounce";
 
 import "./index.css";
-import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { sortByPopularity } from "src/ui/FormatRanking";
 import { popupOpen } from "src/ui/PopupStore";
 import type { RefObject } from "preact";
 import type { FileFormat } from "src/FormatHandler";
@@ -151,6 +152,55 @@ function generateSearchIndex(
   }
 }
 
+/**
+ * Orders the list by popularity and route cost against the format chosen on
+ * the other side. For inputs, formats matching the uploaded file keep their
+ * place at the front; only the rest is reordered.
+ */
+function rankIndex(
+  index: SearchIndex,
+  direction: "from" | "to",
+  other: FileFormat | null,
+  costs: ReadonlyMap<string, number> | undefined,
+  matchingFrom: Set<FileFormat> | undefined,
+): SearchIndex {
+  const entries = [...index];
+  const fixed =
+    direction === "from" && matchingFrom
+      ? entries.filter(([, [format]]) => matchingFrom.has(format))
+      : [];
+  const rest = fixed.length
+    ? entries.filter(([, [format]]) => !matchingFrom!.has(format))
+    : entries;
+  return new Map([
+    ...fixed,
+    ...sortByPopularity(rest, ([, [format]]) => format, direction, other, costs),
+  ]);
+}
+
+/**
+ * Route costs from the format chosen on the other side, for ranking. Loaded
+ * asynchronously from the route graph; undefined until then.
+ */
+function useFormatCosts(other: FileFormat | null, direction: "from" | "to") {
+  const [costs, setCosts] = useState<{ key: string; map: Map<string, number> }>();
+  const key = other ? `${direction}:${other.mime}(${other.format})` : "";
+  useEffect(() => {
+    if (!other || !window.traversionGraph) return;
+    let cancelled = false;
+    Promise.resolve(window.traversionGraph.getFormatCosts(other, direction)).then(
+      (map) => {
+        if (!cancelled) setCosts({ key, map });
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [key]);
+  return costs?.key === key ? costs.map : undefined;
+}
+
 /** Moves the suggested output formats (one card per extension) to the front of the list */
 function applySuggestions(
   index: SearchIndex,
@@ -232,13 +282,31 @@ export default function FormatExplorer({
 }: FormatExplorerProps) {
   const isAdvanced = Mode.value === ModeEnum.Advanced;
 
+  const otherFormat = (direction === "to" ? fromOption : toOption)?.[0] ?? null;
+  const formatCosts = useFormatCosts(otherFormat, direction);
+
   const { index: originalIndex, suggested } = useMemo(
     () =>
       applySuggestions(
-        generateSearchIndex(conversionOptions, matchingFrom, showAll, isAdvanced, direction),
+        rankIndex(
+          generateSearchIndex(conversionOptions, matchingFrom, showAll, isAdvanced, direction),
+          direction,
+          otherFormat,
+          formatCosts,
+          matchingFrom,
+        ),
         direction === "to" ? suggestFor : undefined,
       ),
-    [conversionOptions, matchingFrom, showAll, isAdvanced, direction, suggestFor],
+    [
+      conversionOptions,
+      matchingFrom,
+      showAll,
+      isAdvanced,
+      direction,
+      suggestFor,
+      otherFormat,
+      formatCosts,
+    ],
   );
 
   const [searchTerm, setSearchTerm] = useState("");

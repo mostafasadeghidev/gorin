@@ -1,6 +1,7 @@
 import { PopupData } from "src/ui";
 import { openPopup } from "src/ui/PopupStore";
 import {
+  DataSaver,
   Mode,
   ModeEnum,
   QUALITY_CHOICES,
@@ -168,6 +169,23 @@ function SettingsMenu() {
             ))}
           </select>
         </label>
+
+        {/* The desktop app has every tool on disk already */}
+        {!desktopUpdater && (
+          <label className="settings-row">
+            <div className="settings-row-text">
+              <span className="settings-row-title">{t("settings.dataSaver")}</span>
+              <span className="settings-row-description">{t("settings.dataSaverDesc")}</span>
+            </div>
+            <input
+              type="checkbox"
+              role="switch"
+              className="settings-switch"
+              checked={DataSaver.value}
+              onChange={() => (DataSaver.value = !DataSaver.value)}
+            />
+          </label>
+        )}
       </section>
 
       <UpdateSettings />

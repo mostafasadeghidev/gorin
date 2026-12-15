@@ -173,6 +173,9 @@ const en = {
   "settings.quality.high": "High",
   "settings.quality.balanced": "Balanced",
   "settings.quality.small": "Smaller files",
+  "settings.dataSaver": "Data saver",
+  "settings.dataSaverDesc":
+    "Prefer tools that download less. Useful on slow or limited connections.",
   "settings.updates": "Updates",
   "settings.autoUpdate": "Automatic updates",
   "settings.autoUpdateInstall":
@@ -330,6 +333,9 @@ const fa: Record<MessageKey, Message> = {
   "settings.quality.high": "بالا",
   "settings.quality.balanced": "متعادل",
   "settings.quality.small": "حجمِ کمتر",
+  "settings.dataSaver": "صرفه‌جویی در مصرفِ اینترنت",
+  "settings.dataSaverDesc":
+    "ابزارهایی را ترجیح می‌دهد که دانلودِ کمتری دارند. برای اینترنتِ کند یا حجمی مفید است.",
   "settings.updates": "به‌روزرسانی",
   "settings.autoUpdate": "به‌روزرسانیِ خودکار",
   "settings.autoUpdateInstall": "نسخه‌های جدید در پس‌زمینه دانلود و هنگامِ خروج نصب می‌شوند.",
@@ -484,6 +490,9 @@ const ckb: Record<MessageKey, Message> = {
   "settings.quality.high": "بەرز",
   "settings.quality.balanced": "هاوسەنگ",
   "settings.quality.small": "قەبارەی کەمتر",
+  "settings.dataSaver": "پاشەکەوتی ئینتەرنێت",
+  "settings.dataSaverDesc":
+    "ئەو ئامرازانە پێش دەخات کە کەمتر دادەبەزێنن. بۆ ئینتەرنێتی خاو یان سنووردار بەسوودە.",
   "settings.updates": "نوێکردنەوە",
   "settings.autoUpdate": "نوێکردنەوەی خۆکار",
   "settings.autoUpdateInstall": "وەشانە نوێکان لە پاشبنەمادا دادەگیرێن و کاتی داخستن دادەمەزرێن.",

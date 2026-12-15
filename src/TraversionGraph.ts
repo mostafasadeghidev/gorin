@@ -41,11 +41,20 @@ const LOSSY_COST_MULTIPLIER: number = 1.4; // Cost multiplier for lossy conversi
 const HANDLER_PRIORITY_COST: number = 0.02; // Cost multiplier for handler priority. Higher values will make the algorithm prefer handlers with higher priority more strongly.
 const FORMAT_PRIORITY_COST: number = 0.05; // Cost multiplier for format priority. Higher values will make the algorithm prefer formats with higher priority more strongly.
 const QUALITY_COST: number = 2; // Cost per step × (1 - handler quality). Quality defaults to 1; lower makes a handler less attractive, higher makes it cheaper.
+const DOWNLOAD_SIZE_COST: number = 0.005; // Cost per step × MB the handler downloads on first use. Nudges close calls towards smaller handlers.
+const DATA_SAVER_SIZE_COST: number = 0.05; // Replaces DOWNLOAD_SIZE_COST when the data saver setting is on.
 const MIN_STEP_COST: number = 0.05; // Every step costs at least this much, so a very high quality can never make a step free or negative.
 const ANY_INPUT_COST: number = 2; // Extra cost for edges created via supportAnyInput. Discourages generic "pack" conversions so the algorithm prefers more specific conversion paths (e.g. rename-then-convert over wrapping a file as-is).
 
 const LOG_FREQUENCY = 1000;
 const MAX_QUEUED_PATHS = 15_000_000;
+
+export interface GraphSizeOptions {
+  /** Bytes each handler downloads on first use, from handler-sizes.json. */
+  handlerSizes?: Record<string, number>;
+  /** Weigh each handler's download size much more heavily. */
+  dataSaver?: boolean;
+}
 
 export interface Node {
   identifier: string;
@@ -92,6 +101,8 @@ export class TraversionGraph {
   // lookup caches rebuilt on every init() call
   private nodeIndexByIdentifier = new Map<string, number>();
   private handlerByName = new Map<string, HandlerDefinition>();
+  private handlerSizes: Record<string, number> = {};
+  private dataSaver = false;
   private formatPriorityByHandler = new Map<string, Map<string, number>>();
   private handlerPairs = new Map<string, Set<string>>();
 
@@ -191,13 +202,20 @@ export class TraversionGraph {
    * Initializes the traversion graph based on the handlers. This should be called after all handlers have been registered and their supported formats have been assigned to them. The graph is built by creating nodes for each unique file format and edges for each possible conversion between formats based on the handlers' capabilities.
    * @param strictCategories If true, the algorithm will apply category change costs more strictly, even when formats share categories. This can lead to more accurate pathfinding at the cost of potentially longer paths and increased search time. If false, category change costs will only be applied when formats do not share any categories, allowing for more flexible pathfinding that may yield shorter paths but with less nuanced cost calculations.
    */
-  public init(handlers: HandlerDefinition[], strictCategories: boolean = false) {
+  public init(
+    handlers: HandlerDefinition[],
+    strictCategories: boolean = false,
+    { handlerSizes = {}, dataSaver = false }: GraphSizeOptions = {},
+  ) {
+    this.handlerSizes = handlerSizes;
+    this.dataSaver = dataSaver;
     this.handlers = handlers;
     this.nodes.length = 0;
     this.edges.length = 0;
 
     // rebuild lookup caches
     this.nodeIndexByIdentifier.clear();
+    this.formatCostCache.clear();
     this.handlerByName = new Map(handlers.map((h) => [h.name, h]));
     this.formatPriorityByHandler = new Map(
       handlers.map((h) => {
@@ -397,6 +415,16 @@ export class TraversionGraph {
       });
     }
 
+    // Prefer handlers that download less, strongly so with data saver on (after the lossy multiplier, so it is not scaled by it)
+    const bytes = this.handlerSizes[handler];
+    if (bytes) {
+      const mb = bytes / 1_000_000;
+      costs.push({
+        reason: `Download size (${mb.toFixed(1)} MB)`,
+        cost: (this.dataSaver ? DATA_SAVER_SIZE_COST : DOWNLOAD_SIZE_COST) * mb,
+      });
+    }
+
     const total = sumCosts(costs);
     if (total < MIN_STEP_COST) {
       costs.push({ reason: "Minimum step cost", cost: MIN_STEP_COST - total });
@@ -491,6 +519,55 @@ export class TraversionGraph {
       }
     }
     return costs;
+  }
+
+  private formatCostCache = new Map<string, Map<string, number>>();
+
+  /**
+   * Cheapest known route cost between a format and every other format, keyed
+   * by "mime(format)". "to" gives the cost of reaching each format from this
+   * one; "from" the cost of reaching this one from each format. Formats that
+   * can't be reached are left out. Used to rank the format lists.
+   */
+  public getFormatCosts(format: FileFormat, direction: "from" | "to" = "to"): Map<string, number> {
+    const identifier = format.mime + `(${format.format})`;
+    const key = `${direction}:${identifier}`;
+    const cached = this.formatCostCache.get(key);
+    if (cached) return cached;
+
+    const result = new Map<string, number>();
+    const start = this.nodeIndexByIdentifier.get(identifier);
+    if (start === undefined) return result;
+
+    const reverse = direction === "from";
+    const incoming: number[][] = reverse ? this.nodes.map(() => []) : [];
+    if (reverse) this.edges.forEach((edge, i) => incoming[edge.to.index].push(i));
+
+    const costs = this.nodes.map(() => Infinity);
+    costs[start] = 0;
+    const queue = new PriorityQueue<{ index: number; cost: number }>(
+      1000,
+      (a, b) => a.cost - b.cost,
+    );
+    queue.add({ index: start, cost: 0 });
+    while (queue.size() > 0) {
+      const current = queue.poll()!;
+      if (current.cost > costs[current.index]) continue;
+      for (const edgeIndex of reverse ? incoming[current.index] : this.nodes[current.index].edges) {
+        const edge = this.edges[edgeIndex];
+        const next = reverse ? edge.from.index : edge.to.index;
+        const cost = current.cost + edge.cost;
+        if (cost >= costs[next]) continue;
+        costs[next] = cost;
+        queue.add({ index: next, cost });
+      }
+    }
+
+    costs.forEach((cost, index) => {
+      if (Number.isFinite(cost) && index !== start) result.set(this.nodes[index].identifier, cost);
+    });
+    this.formatCostCache.set(key, result);
+    return result;
   }
 
   public async *searchPath(

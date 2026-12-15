@@ -1,6 +1,8 @@
 /*! coi-serviceworker v0.1.7 - Guido Zuidhof and contributors, licensed under MIT */
 /*! mini-coi - Andrea Giammarchi and contributors, licensed under MIT */
 /* with changes for Gorin: also caches the app so it works offline */
+const CSP =
+  "default-src 'none'; script-src 'self' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' blob: data:; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' blob: data: https://cdn.modrinth.com https://www.curseforge.com https://edge.forgecdn.net https://mediafilez.forgecdn.net; worker-src 'self' blob:; frame-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 // Adds the headers that make the page cross-origin isolated (needed for SharedArrayBuffer)
 const isolate = (res) => {
   const { body, status, statusText } = res;
@@ -9,6 +11,8 @@ const isolate = (res) => {
   h.set("Cross-Origin-Opener-Policy", "same-origin");
   h.set("Cross-Origin-Embedder-Policy", "require-corp");
   h.set("Cross-Origin-Resource-Policy", "cross-origin");
+  // Keep in sync with src/securityHeaders.cjs
+  if (!h.has("Content-Security-Policy")) h.set("Content-Security-Policy", CSP);
   return new Response(status == 204 ? null : body, { status, statusText, headers: h });
 };
 

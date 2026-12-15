@@ -63,3 +63,10 @@ QualityPref.subscribe((value) => {
 export function currentConvertSettings(): ConvertSettings {
   return QualityPref.value === "auto" ? {} : { quality: QualityPref.value };
 }
+
+/** Prefer tools that download less, for slow or metered connections. */
+export const DataSaver = signal(readStored("dataSaver") === "true");
+
+DataSaver.subscribe((value) => {
+  writeStored("dataSaver", String(value));
+});

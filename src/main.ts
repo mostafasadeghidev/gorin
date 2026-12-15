@@ -12,7 +12,7 @@ import { Converter } from "./Converter.js";
 import ConverterWorker from "./Converter.js?worker";
 import { CurrentPage, LoadingToolsText, Pages } from "./ui/AppState.js";
 import { signal } from "@preact/signals";
-import { Mode, ModeEnum, currentConvertSettings } from "./ui/ModeStore.js";
+import { DataSaver, Mode, ModeEnum, currentConvertSettings } from "./ui/ModeStore.js";
 import { ProgressStore } from "./ui/ProgressStore.js";
 import { t } from "./ui/i18n.js";
 
@@ -111,6 +111,19 @@ window.printSupportedFormatCache = () => {
   return JSON.stringify(window.handlerDefs, null, 2);
 };
 
+let handlerSizes: Record<string, number> | undefined;
+
+/** (Re)builds the route graph; download sizes only matter once they're loaded. */
+async function initGraph() {
+  if (!handlerSizes) return;
+  await window.traversionGraph.init(window.handlerDefs, false, {
+    handlerSizes,
+    dataSaver: DataSaver.value,
+  });
+}
+
+DataSaver.subscribe(() => void initGraph());
+
 async function buildOptionList() {
   await graphReady;
   ConversionOptions.clear();
@@ -129,7 +142,11 @@ async function buildOptionList() {
     }
   }
 
-  await window.traversionGraph.init(window.handlerDefs);
+  // Bytes each tool downloads on first use, written at build time
+  handlerSizes = await fetch("handler-sizes.json")
+    .then((r) => (r.ok ? r.json() : {}))
+    .catch(() => ({}));
+  await initGraph();
 
   converterMain.init(window.handlerDefs);
 

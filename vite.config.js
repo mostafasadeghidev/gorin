@@ -2,10 +2,13 @@ import { defineConfig } from "vite";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import preact from "@preact/preset-vite";
 import { fileURLToPath } from "node:url";
+import handlerSizes from "./scripts/handlerSizes.js";
+import { CONTENT_SECURITY_POLICY } from "./src/securityHeaders.cjs";
 
 const isolationHeaders = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Embedder-Policy": "require-corp",
+  "Content-Security-Policy": CONTENT_SECURITY_POLICY,
 };
 
 const excludedHandlers = process.env.IS_DESKTOP === "true" ? ["clang"] : [];
@@ -48,6 +51,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    handlerSizes(),
     excludeHandlers,
     viteStaticCopy({
       targets: [
