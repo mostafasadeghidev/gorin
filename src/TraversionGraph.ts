@@ -1,3 +1,4 @@
+import "./polyfills.ts";
 import { ConvertPathNode, type FileFormat, type HandlerDefinition } from "./FormatHandler.ts";
 import type { CategoryType } from "./Formats.ts";
 import { PriorityQueue } from "./PriorityQueue.ts";
@@ -39,6 +40,8 @@ const DEFAULT_CATEGORY_CHANGE_COST: number = 0.6; // Default cost for category c
 const LOSSY_COST_MULTIPLIER: number = 1.4; // Cost multiplier for lossy conversions. Higher values will make the algorithm prefer lossless conversions more strongly.
 const HANDLER_PRIORITY_COST: number = 0.02; // Cost multiplier for handler priority. Higher values will make the algorithm prefer handlers with higher priority more strongly.
 const FORMAT_PRIORITY_COST: number = 0.05; // Cost multiplier for format priority. Higher values will make the algorithm prefer formats with higher priority more strongly.
+const QUALITY_COST: number = 2; // Cost per step × (1 - handler quality). Quality defaults to 1; lower makes a handler less attractive, higher makes it cheaper.
+const MIN_STEP_COST: number = 0.05; // Every step costs at least this much, so a very high quality can never make a step free or negative.
 const ANY_INPUT_COST: number = 2; // Extra cost for edges created via supportAnyInput. Discourages generic "pack" conversions so the algorithm prefers more specific conversion paths (e.g. rename-then-convert over wrapping a file as-is).
 
 const LOG_FREQUENCY = 1000;
@@ -73,7 +76,7 @@ export class TraversionGraph {
     { from: "audio", to: "image", cost: 1 }, // Very lossy
     { from: "video", to: "audio", cost: 1.4 }, // Might be lossy
     { from: "audio", to: "video", cost: 1 }, // Might be lossy
-    { from: "text", to: "image", cost: 0.5 }, // Depends on the content and method, but can be relatively efficient for simple images
+    { from: "text", to: "image", cost: 1.6 }, // Drawn as plain text, loses any layout. Rendering through svg should win when possible
     { from: "image", to: "text", cost: 0.5 }, // Depends on the content and method, but can be relatively efficient for simple images
     { from: "text", to: "audio", cost: 0.6 }, // Somewhat lossy for anything that isn't speakable text
     { from: "document", to: "text", cost: 1 }, // Often very lossy, loses rich formatting
@@ -379,6 +382,12 @@ export class TraversionGraph {
       cost: FORMAT_PRIORITY_COST * formatPriority,
     });
 
+    // Avoid handlers whose output is known to be worse than the alternatives
+    const quality = this.handlerByName.get(handler)?.quality ?? 1;
+    if (quality !== 1) {
+      costs.push({ reason: `Quality (${quality})`, cost: QUALITY_COST * (1 - quality) });
+    }
+
     // Add cost multiplier for lossy conversions
     if (!to.format.lossless) {
       const subtotal = sumCosts(costs);
@@ -386,6 +395,11 @@ export class TraversionGraph {
         reason: `Lossy ×${LOSSY_COST_MULTIPLIER}`,
         cost: subtotal * LOSSY_COST_MULTIPLIER - subtotal,
       });
+    }
+
+    const total = sumCosts(costs);
+    if (total < MIN_STEP_COST) {
+      costs.push({ reason: "Minimum step cost", cost: MIN_STEP_COST - total });
     }
 
     return costs;

@@ -12,7 +12,7 @@ import { Converter } from "./Converter.js";
 import ConverterWorker from "./Converter.js?worker";
 import { CurrentPage, LoadingToolsText, Pages } from "./ui/AppState.js";
 import { signal } from "@preact/signals";
-import { Mode, ModeEnum } from "./ui/ModeStore.js";
+import { Mode, ModeEnum, currentConvertSettings } from "./ui/ModeStore.js";
 import { ProgressStore } from "./ui/ProgressStore.js";
 import { t } from "./ui/i18n.js";
 
@@ -32,12 +32,49 @@ export function goToUploadHome(): void {
 
 window.handlerDefs = [];
 
-const RemoteTraversionGraph = comlink.wrap<typeof TraversionGraph>(new TraversionGraphWorker());
+/** Whether conversions can run off the main thread. Only known once the graph is ready. */
+export let useWorkers = false;
+
+/**
+ * Starts the route graph in a module worker. Browsers without module worker
+ * support never answer, which used to leave the app loading forever, so after
+ * an error or a timeout the graph runs on the main thread instead.
+ */
+async function createGraph(): Promise<Window["traversionGraph"]> {
+  let worker: Worker | undefined;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    worker = new TraversionGraphWorker();
+    const RemoteGraph = comlink.wrap<typeof TraversionGraph>(worker);
+    const graph = await Promise.race([
+      new RemoteGraph(),
+      new Promise<never>((_, reject) => {
+        worker!.addEventListener(
+          "error",
+          (event) => reject(new Error(event.message || "Module worker unavailable")),
+          { once: true },
+        );
+        timeout = setTimeout(() => reject(new Error("Module worker did not start")), 10_000);
+      }),
+    ]);
+    useWorkers = true;
+    return graph;
+  } catch (error) {
+    worker?.terminate();
+    console.info("Using main-thread conversion fallback", error);
+    const { TraversionGraph: LocalGraph } = await import("./TraversionGraph.js");
+    return new LocalGraph();
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 // i dont expect any other pages to exist so location.href works
 window.baseUrl = new URL(import.meta.env.BASE_URL, location.href).href;
 const converterMain = new Converter("main_thread", window.baseUrl);
-window.traversionGraph = await new RemoteTraversionGraph();
+const graphReady = createGraph().then((graph) => {
+  window.traversionGraph = graph;
+});
 
 type ConverterWorkerEntry = { worker: Worker; converter: comlink.Remote<Converter>; name: string };
 const converterWorkers: Map<HandlerName, Promise<ConverterWorkerEntry>> = new Map();
@@ -75,6 +112,7 @@ window.printSupportedFormatCache = () => {
 };
 
 async function buildOptionList() {
+  await graphReady;
   ConversionOptions.clear();
 
   await ensureDefinitions(window.handlerDefs);
@@ -145,7 +183,7 @@ async function attemptConvertPath(
 
     try {
       const converter =
-        handlerDef.offload !== false
+        handlerDef.offload !== false && useWorkers
           ? (await getOrCreateConversionWorker(handlerDef.name)).converter
           : converterMain;
 
@@ -161,6 +199,7 @@ async function attemptConvertPath(
           { currentStep: i + 1, totalSteps },
           comlink.proxy(ProgressStore),
           comlink.transfer(channel.port2, [channel.port2]),
+          i === totalSteps - 1 ? currentConvertSettings() : {},
         );
 
       let result;

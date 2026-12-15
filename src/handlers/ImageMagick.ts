@@ -15,6 +15,7 @@ import Formats, { Category, isCategory } from "src/Formats.ts";
 import type { FileData, FileFormat, FormatHandler } from "../FormatHandler.ts";
 import type { ConvertContext } from "../ui/ProgressStore.js";
 import { changeExt } from "src/common/index.ts";
+import { IMAGE_QUALITY, LOSSY_IMAGE_FORMATS } from "src/Quality.ts";
 
 // Output formats where several input images are expected to end up in a single file
 const MULTI_IMAGE_FORMATS = new Set([
@@ -152,6 +153,11 @@ class ImageMagickHandler implements FormatHandler {
             );
             const geometry = new MagickGeometry(256, 256);
             image.resize(geometry);
+          }
+
+          const preset = ctx?.settings.quality;
+          if (preset && LOSSY_IMAGE_FORMATS.has(outputFormat.format)) {
+            image.quality = IMAGE_QUALITY[preset];
           }
 
           outputCollection.push(image);

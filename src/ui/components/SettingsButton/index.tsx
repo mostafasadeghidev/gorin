@@ -1,6 +1,13 @@
 import { PopupData } from "src/ui";
 import { openPopup } from "src/ui/PopupStore";
-import { Mode, ModeEnum, toggleMode } from "src/ui/ModeStore";
+import {
+  Mode,
+  ModeEnum,
+  QUALITY_CHOICES,
+  QualityPref,
+  toggleMode,
+  type QualityChoice,
+} from "src/ui/ModeStore";
 import { desktopUpdater, Update, type UpdateState } from "src/ui/UpdateStore";
 import { Settings } from "lucide-preact";
 import tippy from "tippy.js";
@@ -142,6 +149,24 @@ function SettingsMenu() {
             checked={isAdvanced}
             onChange={toggleMode}
           />
+        </label>
+
+        <label className="settings-row">
+          <div className="settings-row-text">
+            <span className="settings-row-title">{t("settings.quality")}</span>
+            <span className="settings-row-description">{t("settings.qualityDesc")}</span>
+          </div>
+          <select
+            className="settings-select"
+            value={QualityPref.value}
+            onChange={(ev) => (QualityPref.value = ev.currentTarget.value as QualityChoice)}
+          >
+            {QUALITY_CHOICES.map((choice) => (
+              <option key={choice} value={choice}>
+                {t(`settings.quality.${choice}`)}
+              </option>
+            ))}
+          </select>
         </label>
       </section>
 

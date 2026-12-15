@@ -6,6 +6,7 @@ import { Files, Layers, LockKeyhole, Sparkles, Upload } from "lucide-preact";
 import tippy from "tippy.js";
 import { CurrentLang, t } from "src/ui/i18n";
 import InstallButton from "src/ui/components/InstallButton";
+import BrowserWarningButton from "src/ui/components/BrowserWarningButton";
 import LanguageSelect from "src/ui/components/LanguageSelect";
 
 import Logo from "src/ui/components/Logo";
@@ -139,6 +140,7 @@ export default function UploadPage() {
 
         <div className="upload-card-actions">
           <InstallButton />
+          {formatsReady && <BrowserWarningButton />}
           <LanguageSelect direction="up" />
           <SettingsButton />
           <HelpButton />

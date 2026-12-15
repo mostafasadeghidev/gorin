@@ -4,6 +4,8 @@ import { imageToText, rgbaToGrayscale } from "built/image-to-txt/src/convert.ts"
 import { InitializationError } from "src/errors.ts";
 import { blobToCanvas, canvasToBlob, createCanvas, type CanvasBundle } from "src/common/canvas.ts";
 import { changeExt, decode, encode } from "src/common/index.ts";
+import type { ConvertContext } from "src/ui/ProgressStore.ts";
+import { IMAGE_QUALITY } from "src/Quality.ts";
 
 class canvasToBlobHandler implements FormatHandler {
   public readonly name = "canvasToBlob";
@@ -27,6 +29,7 @@ class canvasToBlobHandler implements FormatHandler {
     inputFiles: FileData[],
     inputFormat: FileFormat,
     outputFormat: FileFormat,
+    convertCtx?: ConvertContext,
   ): Promise<FileData[]> {
     if (!this.#bundle) {
       throw new InitializationError("Handler not initialized.");
@@ -68,6 +71,14 @@ class canvasToBlobHandler implements FormatHandler {
         }
       } else {
         await blobToCanvas(this.#bundle, inputFile.bytes, inputFormat.mime);
+        if (outputFormat.mime === "image/jpeg") {
+          // JPEG has no transparency; without this, transparent areas turn black
+          ctx.save();
+          ctx.globalCompositeOperation = "destination-over";
+          ctx.fillStyle = "white";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.restore();
+        }
       }
 
       let bytes: Uint8Array;
@@ -93,7 +104,12 @@ class canvasToBlobHandler implements FormatHandler {
           }),
         );
       } else {
-        bytes = await canvasToBlob(this.#bundle, outputFormat.mime);
+        const preset = convertCtx?.settings.quality;
+        bytes = await canvasToBlob(
+          this.#bundle,
+          outputFormat.mime,
+          preset ? IMAGE_QUALITY[preset] / 100 : undefined,
+        );
       }
 
       const name = changeExt(inputFile.name, outputFormat.extension);

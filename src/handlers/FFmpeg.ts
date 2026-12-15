@@ -8,6 +8,7 @@ import mime from "mime";
 import normalizeMimeType from "../normalizeMimeType.ts";
 import Formats, { Category, type CategoryType } from "src/Formats.ts";
 import { changeExt, encode, fetchGzip } from "src/common/index.ts";
+import { ffmpegQualityArgs } from "src/Quality.ts";
 
 type FFmpegOptions = {
   preRun?: (ffmpeg: FFmpegModule) => void;
@@ -19,6 +20,26 @@ type FFmpegOptions = {
 function durationToSeconds(duration: string): number {
   return duration.split(":").reduce((total, part) => total * 60 + Number(part), 0);
 }
+
+// Formats whose encoding keeps every sample/pixel, so routes between them
+// never need to pass through a lossy format.
+const LOSSLESS_FORMATS = [
+  "png",
+  "apng",
+  "bmp",
+  "tiff",
+  "fits",
+  "wav",
+  "w64",
+  "flac",
+  "wv",
+  "tta",
+  "aiff",
+  "au",
+  "caf",
+  "ircam",
+  "sox",
+];
 
 class FFmpegHandler implements FormatHandler {
   static formatNames: Map<string, string> = new Map([
@@ -168,6 +189,7 @@ class FFmpegHandler implements FormatHandler {
       if (description.startsWith("piped ")) continue;
       if (description.toLowerCase().includes("subtitle")) continue;
       if (description.toLowerCase().includes("manifest")) continue;
+      if (/\btesting\b/i.test(description)) continue;
 
       for (const format of formats) {
         let primaryFormat = formats[0];
@@ -223,7 +245,7 @@ class FFmpegHandler implements FormatHandler {
           to: flags.includes("E"),
           internal: format,
           category,
-          lossless: ["png", "bmp", "tiff"].includes(format),
+          lossless: LOSSLESS_FORMATS.includes(format),
         });
       }
     }
@@ -239,6 +261,8 @@ class FFmpegHandler implements FormatHandler {
       return priorityIndexB - priorityIndexA;
     });
 
+    // TODO: filter remaining waterfalls/non-file muxers (data, ffmetadata, null, tee, fifo,
+    // segment, hls, dash, rtp, sdp, ...), maybe via AVFMT_NOFILE in muxercodecs.patch
     const remove = [
       // RTSP stalls when attempted
       "rtsp",
@@ -353,6 +377,18 @@ class FFmpegHandler implements FormatHandler {
     } else if (outputFormat.format === "ogg-opus") {
       command.push("-c:a", "libopus");
     }
+    const preset = ctx?.settings.quality;
+    const qualityArgs =
+      preset && !["dvd", "vcd", "asf"].includes(outputFormat.internal)
+        ? ffmpegQualityArgs(
+            outputFormat.internal,
+            [outputFormat.category].flat().includes("video"),
+            [outputFormat.category].flat().some((c) => c === "audio" || c === "video"),
+            preset,
+          )
+        : [];
+    // Before the auto-fix args, so those still win
+    command.push(...qualityArgs);
     if (args) command.push(...args);
     command.push("-threads", threads);
     command.push("output");
@@ -425,11 +461,9 @@ class FFmpegHandler implements FormatHandler {
           ctx,
         );
       }
-      if (stdout.includes("width and height must be a multiple of") && !oldArgs.includes("-vf")) {
-        const division = stdout
-          .split("width and height must be a multiple of ")[1]
-          .split(" ")[0]
-          .split("")[0];
+      const multipleOf = stdout.match(/width and height must be a multiple of (\d+)/);
+      if (multipleOf && !oldArgs.includes("-vf")) {
+        const division = multipleOf[1];
         return this.doConvertWithArgs(
           inputFiles,
           inputFormat,
@@ -442,9 +476,12 @@ class FFmpegHandler implements FormatHandler {
           ctx,
         );
       }
-      if (stdout.includes("Valid sizes are") && !oldArgs.includes("-s")) {
-        const newSize = stdout.split("Valid sizes are ")[1].split(".")[0].split(" ").pop();
-        if (typeof newSize !== "string") throw stdout;
+      const validSize = stdout
+        .match(/Valid sizes are ([^\n]*)/)?.[1]
+        .match(/\d+x\d+/g)
+        ?.pop();
+      if (validSize && !oldArgs.includes("-s")) {
+        const newSize = validSize;
         return this.doConvertWithArgs(
           inputFiles,
           inputFormat,
@@ -487,6 +524,13 @@ class FFmpegHandler implements FormatHandler {
           [...oldArgs, "-ac", "1"],
           ctx,
         );
+      }
+      if (qualityArgs.length && ctx) {
+        ctx.log("Retrying without the quality setting...", "warn");
+        return this.doConvertWithArgs(inputFiles, inputFormat, outputFormat, args, {
+          ...ctx,
+          settings: {},
+        });
       }
 
       throw stdout;

@@ -4,6 +4,7 @@ import type { ConvertContext } from "src/ui/ProgressStore.ts";
 import normalizeMimeType from "src/normalizeMimeType.ts";
 import * as mb from "mediabunny";
 import { changeExt } from "src/common/index.ts";
+import type { QualityPreset } from "src/Quality.ts";
 
 const FORMATS = new Map<string, [name: string, input: mb.InputFormat, output: mb.OutputFormat]>([
   ["mp4", ["MPEG-4 Part 14", mb.MP4, new mb.Mp4OutputFormat()]],
@@ -24,6 +25,14 @@ const can = async <T>(items: T[], fn: (item: T) => Promise<boolean>) =>
   !items.length || (await Promise.all(items.map((item) => fn(item)))).some(Boolean);
 
 const LAZY_ENCODERS = ["flac", "mp3", "aac"];
+
+const LOSSLESS_FORMATS = ["wav", "flac"];
+
+const MB_QUALITY: Record<QualityPreset, mb.Quality> = {
+  high: mb.QUALITY_HIGH,
+  balanced: mb.QUALITY_MEDIUM,
+  small: mb.QUALITY_LOW,
+};
 
 class mediabunnyHandler implements FormatHandler {
   public readonly name = "mediabunny";
@@ -66,7 +75,7 @@ class mediabunnyHandler implements FormatHandler {
         to,
         internal: format,
         category,
-        lossless: false,
+        lossless: LOSSLESS_FORMATS.includes(format),
       });
     }
     this.ready = true;
@@ -108,7 +117,14 @@ class mediabunnyHandler implements FormatHandler {
         format: mbOutputFormat,
         target: new mb.BufferTarget(),
       });
-      const conversion = await mb.Conversion.init({ input, output });
+      // The quality preset only matters for lossy outputs
+      const preset = outputFormat.lossless ? undefined : ctx?.settings.quality;
+      const bitrate = preset ? MB_QUALITY[preset] : undefined;
+      const conversion = await mb.Conversion.init({
+        input,
+        output,
+        ...(bitrate ? { audio: { bitrate }, video: { bitrate } } : {}),
+      });
 
       conversion.onProgress = (progress, seconds) => {
         ctx?.progress(

@@ -139,10 +139,13 @@ function generateSearchIndex(
   }
 
   if (direction === "from" && matchingFrom) {
-    return new Map([
-      ...[...index].filter(([, [format]]) => matchingFrom.has(format)),
-      ...[...index].filter(([, [format]]) => !matchingFrom.has(format)),
-    ]);
+    // Matching formats first, in the order they were ranked against the file
+    const rank = new Map([...matchingFrom].map((format, i) => [format, i]));
+    return new Map(
+      [...index].toSorted(
+        ([, [a]], [, [b]]) => (rank.get(a) ?? rank.size) - (rank.get(b) ?? rank.size),
+      ),
+    );
   } else {
     return index;
   }
@@ -200,6 +203,11 @@ function filterByTerm(options: SearchIndex, term: string): SearchIndex {
     if (matchesFormatSearch(pair, t)) filtered.set(key, pair);
   }
   return filtered;
+}
+
+/** Lets ".png" and " png " find the same formats as "png". */
+function normalizeSearchTerm(term: string) {
+  return term.trim().replace(/^\./, "");
 }
 
 export default function FormatExplorer({
@@ -260,7 +268,7 @@ export default function FormatExplorer({
     : null;
 
   const handleDebounceSearch = useDebouncedCallback((term: string) => {
-    setSearchTerm(term);
+    setSearchTerm(normalizeSearchTerm(term));
   }, debounceWaitMs);
 
   const resultKeys = [...searchResultsIndex.keys()];
@@ -366,7 +374,7 @@ export default function FormatExplorer({
                   if (event.key === "Enter" || event.key === "ArrowDown") {
                     event.preventDefault();
                     handleDebounceSearch.cancel();
-                    setSearchTerm(searchInputValue);
+                    setSearchTerm(normalizeSearchTerm(searchInputValue));
                     setFocusGrid(true);
                   }
                 }}

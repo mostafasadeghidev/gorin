@@ -14,9 +14,12 @@ export function createCanvas(
 export async function canvasToBlob(
   bundle: CanvasBundle,
   mime: string,
+  quality?: number,
 ): Promise<Uint8Array<ArrayBuffer>> {
+  // Browsers ignore quality for lossless types such as PNG
   const blob = await bundle.canvas.convertToBlob({
     type: mime,
+    quality,
   });
   return new Uint8Array(await blob.arrayBuffer());
 }

@@ -5,6 +5,8 @@ import { changeExt } from "src/common/index.ts";
 
 class mupdfHandler implements FormatHandler {
   public readonly name = "mupdf";
+  // Renders pages as flat images, so other handlers should win when they can.
+  public readonly quality = 0.75;
   // theres 0 ways to query it, so we have this big ass list
   public supportedFormats = [
     Formats.PDF.builder("pdf").fromTo(),
@@ -91,7 +93,7 @@ class mupdfHandler implements FormatHandler {
           page.destroy();
           writer.close();
           outputFiles.push({
-            name: changeExt(inputFile.name, outputFormat.extension, `_${i + 1}`),
+            name: changeExt(inputFile.name, outputFormat.extension, `_${i}`),
             bytes: new Uint8Array(buffer.asUint8Array()),
           });
           writer.destroy();

@@ -118,8 +118,12 @@
     border-radius: 0;
     padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
 
-    > button {
+    > .popup-actions {
       align-self: stretch;
+
+      > button {
+        flex: 1;
+      }
     }
   }
 }

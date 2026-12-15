@@ -17,6 +17,8 @@ export interface PopupDataContainer {
   buttonText?: string | (() => string);
   /** The event handler for the button. If this is just `true`, clicking the button will close the modal */
   buttonOnClick?: preact.MouseEventHandler<HTMLButtonElement> | true;
+  /** An optional second, less prominent button shown before the main one */
+  secondaryButton?: { text: string | (() => string); onClick: () => void };
   /**
    * Raw contents of the popup. Can be any arbitrary JSX data.
    *

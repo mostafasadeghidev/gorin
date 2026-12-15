@@ -110,6 +110,22 @@ function formatMatchesUploadedFile(
   );
 }
 
+/**
+ * How well a format matches the uploaded file, lower is better: extension and
+ * MIME type both match, then the extension or name, then only the MIME type,
+ * then a partial name match.
+ */
+function matchTier(format: FileFormat, ext: string, mimeCandidates: string[]): number {
+  const mimeMatch = mimeCandidates.includes(format.mime);
+  const e = ext.toLowerCase();
+  const extMatch = !!e && format.extension.toLowerCase() === e;
+  if (extMatch && mimeMatch) return 0;
+  if (extMatch || (!!e && [format.format, format.internal].some((n) => n.toLowerCase() === e)))
+    return 1;
+  if (mimeMatch) return 2;
+  return 3;
+}
+
 function getMatchingFromFormats(
   options: ConversionOptionsMap,
   files: File[],
@@ -128,7 +144,12 @@ function getMatchingFromFormats(
     }
   }
 
-  return matched;
+  // Best matches first; the format list keeps this order
+  return new Map(
+    [...matched].toSorted(
+      ([a], [b]) => matchTier(a, ext, mimeCandidates) - matchTier(b, ext, mimeCandidates),
+    ),
+  );
 }
 
 /**
@@ -227,6 +248,7 @@ function addFiles(fileList: FileList | null | undefined) {
 
 export default function Conversion() {
   const actionRef = useRef<HTMLButtonElement>(null);
+  const convertRunId = useRef(0);
   const filesRef = useRef<HTMLDivElement>(null);
   const actionBarRef = useRef<HTMLDivElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
@@ -384,13 +406,21 @@ export default function Conversion() {
     openPopup(() => actionRef.current);
   };
 
-  const showFailure = (error: unknown) => {
+  const showFailure = (error: unknown, retry: () => void) => {
+    const secondaryButton = {
+      text: () => t("conv.tryAgain"),
+      onClick: () => {
+        closePopup();
+        retry();
+      },
+    };
     PopupData.value = error
       ? {
           title: t("conv.errorTitle"),
           text: t("conv.errorText", { error: String(error) }),
           dismissible: true,
           buttonText: t("common.ok"),
+          secondaryButton,
         }
       : {
           title: t("conv.failedTitle"),
@@ -399,6 +429,7 @@ export default function Conversion() {
             : t("conv.failedText"),
           dismissible: true,
           buttonText: t("common.ok"),
+          secondaryButton,
         };
     openPopup(() => actionRef.current);
   };
@@ -407,6 +438,11 @@ export default function Conversion() {
     if (!toOption || !firstFile) return;
     const jobs: ConversionJob[] = mixedJobs ?? (fromOption ? [{ files, option: fromOption }] : []);
     if (jobs.length === 0) return;
+
+    // A cancelled run whose handler can't be interrupted may settle after a
+    // new run has started; only the latest run may touch the UI.
+    const runId = ++convertRunId.current;
+    const isCurrent = () => runId === convertRunId.current;
 
     setIsConverting(true);
     ConversionInProgress.value = true;
@@ -465,8 +501,9 @@ export default function Conversion() {
         }
       }
 
+      if (!isCurrent()) return;
       if (outputs.length === 0) {
-        showFailure(jobs.length === 1 ? lastError : null);
+        showFailure(jobs.length === 1 ? lastError : null, () => void handleConvert());
         return;
       }
 
@@ -482,13 +519,17 @@ export default function Conversion() {
       showResults(dedupeNames(outputs), summary, failed);
     } catch (e) {
       console.error(e);
-      if (!(e instanceof Error && e.name === "AbortError")) showFailure(e);
       // Don't show an error popup for manual cancellation
+      if (isCurrent() && !(e instanceof Error && e.name === "AbortError")) {
+        showFailure(e, () => void handleConvert());
+      }
     } finally {
-      setIsConverting(false);
-      setActiveFrom(null);
-      ConversionInProgress.value = false;
-      setStep("select-to");
+      if (isCurrent()) {
+        setIsConverting(false);
+        setActiveFrom(null);
+        ConversionInProgress.value = false;
+        setStep("select-to");
+      }
     }
   };
 
@@ -501,6 +542,8 @@ export default function Conversion() {
 
   const handleAddChange = () => {
     addFiles(addFileRef.current?.files);
+    // Lets the same file be picked again after it was removed
+    if (addFileRef.current) addFileRef.current.value = "";
   };
 
   const canProceed =

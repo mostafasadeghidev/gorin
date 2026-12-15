@@ -1,7 +1,9 @@
+import "./polyfills.ts";
 import * as comlink from "comlink";
 import type { ConvertPathNode, FileData, HandlerDefinition } from "./FormatHandler";
 import { createRemoteContext, type IProgressStore } from "./ui/ProgressStore";
 import { getHandler } from "./handlers/index.js";
+import type { ConvertSettings } from "./Quality.ts";
 
 if (!("window" in globalThis)) {
   (globalThis as unknown as { window: typeof globalThis }).window = globalThis;
@@ -18,6 +20,8 @@ type ConvertResult = { inputFiles: FileData[] } & (
     }
   | { ok: true; outputFiles: FileData[] }
 );
+
+const clamp = (p: number) => (Number.isFinite(p) ? Math.max(0, Math.min(1, p)) : 0);
 
 export class Converter {
   public name: string;
@@ -41,6 +45,7 @@ export class Converter {
     { currentStep, totalSteps }: { currentStep: number; totalSteps: number },
     progressStore: IProgressStore,
     abortPort: MessagePort,
+    settings: ConvertSettings = {},
   ): Promise<ConvertResult> {
     const controller = new AbortController();
     abortPort.addEventListener("message", ({ data }) => {
@@ -48,7 +53,14 @@ export class Converter {
     });
     abortPort.start();
 
-    const ctx = createRemoteContext(progressStore, handlerDef.name, controller.signal);
+    // Handlers report 0..1 for their own step; map that onto the whole path so
+    // the bar keeps moving forward across multi-step conversions.
+    const pathProgress: IProgressStore = {
+      progress: (message, p) =>
+        progressStore.progress(message, (currentStep - 1 + clamp(p)) / totalSteps),
+      log: (...args) => progressStore.log(...args),
+    };
+    const ctx = createRemoteContext(pathProgress, handlerDef.name, controller.signal, settings);
 
     try {
       if (!this.defs) throw new Error("Converter not ready.");
@@ -79,10 +91,7 @@ export class Converter {
       ctx.log(
         `Converting ${path[0].format.format} → ${path[1].format.format} using ${this.name} converter`,
       );
-      ctx.progress(
-        `${def.name}: ${path[0].format.format} → ${path[1].format.format}`,
-        (currentStep - 1) / totalSteps,
-      );
+      ctx.progress(`${def.name}: ${path[0].format.format} → ${path[1].format.format}`, 0);
 
       const outputFiles = (
         await Promise.all([

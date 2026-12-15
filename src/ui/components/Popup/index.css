@@ -79,6 +79,24 @@
     }
   }
 
+  .popup-actions {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  .popup-actions > button {
+    min-width: 30%;
+    margin-top: 0;
+  }
+
+  .popup-actions > .popup-secondary {
+    color: var(--primary);
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--primary-transparent);
+  }
+
   button {
     appearance: none;
     border: none;

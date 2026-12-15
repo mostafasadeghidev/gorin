@@ -16,11 +16,14 @@ const isolate = (res) => {
   if (d) {
     if (!s) return;
     // Servers that already send the isolation headers still get the worker, for offline use
-    const isolated = crossOriginIsolated;
+    // Browsers without isolation support still get offline caching, but a
+    // reload could never isolate them, so don't reload for it.
+    const canIsolate = "crossOriginIsolated" in self;
+    const isolated = self.crossOriginIsolated === true;
     const { currentScript: c } = d;
     s.register(c.src, { scope: c.getAttribute("scope") || "." }).then(
       (r) => {
-        if (isolated) return;
+        if (isolated || !canIsolate) return;
         s.addEventListener("controllerchange", () => location.reload());
         if (r.active && !s.controller) location.reload();
       },

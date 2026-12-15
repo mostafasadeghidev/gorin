@@ -1,0 +1,27 @@
+.browser-warning-button.styled-button {
+  color: #a16207;
+  background: #fef9c3;
+  border-color: #facc15;
+
+  &:hover {
+    color: #713f12;
+    background: #facc15;
+    border-color: #eab308;
+  }
+}
+
+[data-theme="dark"] .browser-warning-button.styled-button {
+  color: #fde047;
+  background: rgb(250 204 21 / 0.12);
+  border-color: rgb(250 204 21 / 0.45);
+
+  &:hover {
+    color: #1c1917;
+    background: #facc15;
+  }
+}
+
+.browser-warning-content ul {
+  padding-inline-start: 1.2rem;
+  line-height: 1.7;
+}

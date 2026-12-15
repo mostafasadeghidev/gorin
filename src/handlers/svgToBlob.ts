@@ -46,6 +46,11 @@ class svgToBlobHandler implements FormatHandler {
 
       canvas.width = image.naturalWidth;
       canvas.height = image.naturalHeight;
+      if (outputFormat.mime === "image/jpeg") {
+        // JPEG has no transparency; without this, transparent areas turn black
+        ctx.fillStyle = "white";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
       ctx.drawImage(image, 0, 0);
 
       const bytes = await canvasToBlob(this.#bundle, outputFormat.mime);
